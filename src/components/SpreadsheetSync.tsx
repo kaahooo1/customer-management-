@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import { loadCustomers, createCustomer, updateCustomer, findCustomerByNameAndDate } from '../lib/storage'
+import { createCustomer, updateCustomer, findCustomerByNameAndDate } from '../lib/storage'
 import { mapCSVToImportRows, type ImportRow } from '../lib/csvImport'
 import './SpreadsheetSync.css'
 
@@ -21,7 +21,7 @@ function getUseProxy(): boolean {
   return localStorage.getItem(USE_PROXY_KEY) === '1'
 }
 
-function setUseProxy(use: boolean): void {
+function persistUseProxy(use: boolean): void {
   localStorage.setItem(USE_PROXY_KEY, use ? '1' : '0')
 }
 
@@ -68,7 +68,7 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
 
   const setUseProxy = useCallback((v: boolean) => {
     setUseProxyState(v)
-    setUseProxy(v)
+    persistUseProxy(v)
   }, [])
 
   const processSyncData = useCallback(
