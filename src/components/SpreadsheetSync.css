@@ -1,0 +1,132 @@
+.sync-modal {
+  max-width: 520px;
+}
+
+.sync-body {
+  padding: 1.25rem;
+}
+
+.sync-desc {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.sync-desc-sub {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.sync-error {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  background: #fde8e8;
+  color: var(--danger);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.sync-result {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  background: #e3f0e2;
+  color: var(--primary);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.sync-url-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.sync-url-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.sync-url-input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.sync-url-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.sync-proxy-hint {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.sync-actions {
+  margin-top: 1rem;
+}
+
+.sync-setup {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.sync-setup summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+.sync-setup-steps {
+  margin: 0.75rem 0 0;
+  padding-left: 1.25rem;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.sync-setup-steps strong {
+  color: var(--text);
+}
+
+.sync-setup-steps code {
+  background: #f0eeea;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+.sync-setup-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.sync-setup-note code {
+  background: #f0eeea;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+.sync-setup-sub {
+  margin-top: 0.75rem;
+  border-top: none;
+  padding-top: 0.5rem;
+}
+
+.sync-setup-sub summary {
+  font-size: 0.875rem;
+}
+
+.sync-setup-sub .sync-setup-steps {
+  list-style: disc;
+  margin-top: 0.5rem;
+}

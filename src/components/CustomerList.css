@@ -1,0 +1,174 @@
+.empty-state {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 3rem 2rem;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+
+.empty-state p {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+}
+
+.customer-list-wrap {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.list-count {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.customer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.customer-table th,
+.customer-table td {
+  padding: 1rem 1.25rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.customer-table th {
+  font-weight: 600;
+  color: var(--text);
+  font-size: 0.875rem;
+  background: #f2f2ed;
+  white-space: nowrap;
+}
+
+.customer-table tbody tr {
+  background: var(--surface);
+}
+
+.customer-table tbody tr:nth-child(even) {
+  background: #fcfcfb;
+}
+
+.customer-table tbody tr:hover {
+  background: #f5f5f0;
+}
+
+.customer-table .cell-name {
+  position: sticky;
+  left: 0;
+  background: inherit;
+  z-index: 1;
+  box-shadow: 2px 0 4px -2px rgba(0,0,0,0.06);
+}
+
+.customer-table .cell-actions {
+  position: sticky;
+  right: 0;
+  background: inherit;
+  z-index: 1;
+  box-shadow: -2px 0 4px -2px rgba(0,0,0,0.06);
+}
+
+.cell-name {
+  font-weight: 500;
+}
+
+.cell-clip {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-photos {
+  vertical-align: middle;
+}
+
+.photo-thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.photo-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: #fafaf8;
+}
+
+.th-actions,
+.cell-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.cell-payment-status {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.badge-done {
+  background: #e3f0e2;
+  color: var(--primary);
+}
+
+.badge-pending {
+  background: #f0eeea;
+  color: var(--text-muted);
+}
+
+.cell-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.btn-sm {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.btn-edit {
+  background: var(--secondary);
+  color: #fff;
+}
+
+.btn-edit:hover {
+  background: #5a5a52;
+}
+
+.btn-delete {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.btn-delete:hover {
+  background: var(--danger);
+  color: #fff;
+}
