@@ -1,6 +1,6 @@
 # 顧客管理システム
 
-顧客の登録・編集・削除・検索ができるシンプルなWebアプリです。データはブラウザのローカルストレージに保存されます。
+顧客の登録・編集・削除・検索ができるシンプルなWebアプリです。データは**ローカルストレージ**（1台の端末のみ）か、**Firebase Firestore**（複数端末で共有）のどちらかで保存できます。
 
 ## 機能
 
@@ -124,20 +124,68 @@ git push -u origin main
 - コードを直したあと、同じフォルダで `git add .` → `git commit -m "メッセージ"` → `git push` すると、Vercel が自動で再デプロイします。
 - 新しいURLは発行されず、同じ **〇〇〇.vercel.app** のまま内容だけ更新されます。
 
-### データについて（重要）
+### データについて
 
-現在、データは**ブラウザのローカルストレージ**に保存されています。
+- **Firebase を設定していない場合**  
+  データは**ブラウザのローカルストレージ**に保存されます。同じブラウザ・同じ端末で開く限りデータは残りますが、別の端末や別のブラウザではデータは共有されません。
 
-- **同じブラウザ・同じ端末**で開く限り、データは残ります
-- **別の端末や別のブラウザ**で開くと、その環境では最初はデータが空です
-- 自宅PCで入力したデータは、外出先のスマホでは自動では見えません
+- **Firebase（Firestore）を設定した場合**  
+  データは**クラウド（Firestore）**に保存され、**複数の端末・複数人で同じデータ**を参照・編集できます。タイトル横に「クラウド共有」と表示されます。
 
-同じデータをどの端末からも見たい場合は、将来サーバー側のデータベースを用意する必要があります。まずは「1台のPCやスマホで、どこからでも同じURLで開く」用途で使うとよいです。
+---
+
+## データ共有（Firebase Firestore）の設定
+
+複数の端末や複数人で同じ顧客データを使いたい場合は、**Firebase** を無料で利用できます。
+
+### 1. Firebase プロジェクトの作成
+
+1. [Firebase コンソール](https://console.firebase.google.com/) にアクセスし、Googleアカウントでログイン
+2. **プロジェクトを追加** をクリックし、プロジェクト名（例: `customer-management`）を入力して作成
+3. 作成したプロジェクトを開く
+
+### 2. Firestore データベースの作成
+
+1. 左メニュー **Build** → **Firestore Database** をクリック
+2. **データベースを作成** をクリック
+3. **本番モードで開始** を選び、リージョン（例: `asia-northeast1`）を選んで **有効にする**
+4. 作成後、**ルール** タブを開き、`docs/firestore.rules` の内容を貼り付けて **公開** する（誰でも読み書きできるルールです。URLを共有しない限り、知っている人だけがアクセスできます）
+
+### 3. アプリの登録と設定値の取得
+
+1. 左メニュー **プロジェクトの概要** の横の歯車 → **プロジェクトの設定**
+2. **マイアプリ** で **</>（ウェブ）** をクリック
+3. アプリのニックネーム（例: `顧客管理`）を入力し **アプリを登録**
+4. 表示される **firebaseConfig** の各値をメモする（`apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId`）
+
+### 4. 環境変数の設定
+
+**ローカルで開発する場合**
+
+- プロジェクト直下に `.env` を作成し、次の形式で記述（値は Firebase で取得したものに置き換え）
+
+```
+VITE_FIREBASE_API_KEY=あなたのapiKey
+VITE_FIREBASE_AUTH_DOMAIN=あなたのauthDomain
+VITE_FIREBASE_PROJECT_ID=あなたのprojectId
+VITE_FIREBASE_STORAGE_BUCKET=あなたのstorageBucket
+VITE_FIREBASE_MESSAGING_SENDER_ID=あなたのmessagingSenderId
+VITE_FIREBASE_APP_ID=あなたのappId
+```
+
+- `.env.example` をコピーして `.env` にリネームし、上記の値を入力しても構いません
+
+**Vercel でデプロイしている場合**
+
+1. Vercel のプロジェクト → **Settings** → **Environment Variables**
+2. 上記 6 つの変数（`VITE_FIREBASE_*`）を **Name** と **Value** で追加
+3. **Save** 後、**Deployments** から **Redeploy** して再デプロイ
+
+環境変数を設定すると、アプリは自動で Firestore に接続し、タイトル横に「クラウド共有」と表示されます。同じ URL を開くすべての端末で、同じデータが表示・更新されます。
 
 ## 技術スタック
 
 - React 18 + TypeScript
 - Vite
-- ローカルストレージ（永続化）
-
-データをサーバーに保存したい場合は、`src/lib/storage.ts` の関数をAPI呼び出しに差し替えることで対応できます。
+- ローカルストレージ（Firebase 未設定時）
+- Firebase Firestore（データ共有時）

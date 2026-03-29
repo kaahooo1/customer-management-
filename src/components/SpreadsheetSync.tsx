@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import { createCustomer, updateCustomer, findCustomerByNameAndDate } from '../lib/storage'
+import { createCustomer, updateCustomer, findCustomerByNameAndDate } from '../lib/storageAdapter'
 import { mapCSVToImportRows, type ImportRow } from '../lib/csvImport'
 import './SpreadsheetSync.css'
 
@@ -45,12 +45,48 @@ function normalizeSyncUrl(url: string): string {
   return u
 }
 
-/** スプレッドシートIDをURLに付与する */
+/** allorigins 経由で Apps Script（callback なし JSON）を取得 */
+async function fetchSheetJsonViaAllorigins(plainUrl: string): Promise<{
+  headers?: string[]
+  rows?: string[][]
+  error?: string
+}> {
+  const proxyUrl = CORS_PROXY + encodeURIComponent(plainUrl)
+  const res = await fetch(proxyUrl)
+  if (!res.ok) {
+    if (res.status === 408 || res.status === 504) {
+      throw new Error(
+        'タイムアウト（408/504）。行数が多いと時間がかかります。CSV取り込みをご利用ください。'
+      )
+    }
+    throw new Error(`HTTP ${res.status}`)
+  }
+  const text = await res.text()
+  const trimmed = text.trim()
+  if (trimmed.startsWith('<')) {
+    throw new Error('HTML が返りました（許可画面の可能性）。ブラウザで同期用URL＋spreadsheetId を開き、許可してください。')
+  }
+  try {
+    return JSON.parse(trimmed) as { headers?: string[]; rows?: string[][]; error?: string }
+  } catch {
+    throw new Error('JSON の解析に失敗しました')
+  }
+}
+
+/** スプレッドシートIDをURLに付与する（既存の spreadsheetId は上書きし、二重付与を防ぐ） */
 function appendSpreadsheetId(url: string, spreadsheetId: string): string {
   const id = spreadsheetId.trim()
   if (!id) return url
-  const sep = url.includes('?') ? '&' : '?'
-  return url + sep + 'spreadsheetId=' + encodeURIComponent(id)
+  try {
+    const u = new URL(url)
+    u.searchParams.delete('spreadsheetId')
+    u.searchParams.delete('id')
+    u.searchParams.set('spreadsheetId', id)
+    return u.toString()
+  } catch {
+    const sep = url.includes('?') ? '&' : '?'
+    return url + sep + 'spreadsheetId=' + encodeURIComponent(id)
+  }
 }
 
 interface SpreadsheetSyncProps {
@@ -72,7 +108,7 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
   }, [])
 
   const processSyncData = useCallback(
-    (json: { headers?: string[]; rows?: string[][]; error?: string }) => {
+    async (json: { headers?: string[]; rows?: string[][]; error?: string }) => {
       if (json.error) {
         setError(json.error)
         setSyncing(false)
@@ -89,16 +125,25 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
       const withName = mapped.filter((r) => r.name.trim() !== '')
       let added = 0
       let updated = 0
-      for (const row of withName) {
-        const existing = findCustomerByNameAndDate(row.name, row.diagnosisDate)
-        const input: ImportRow = { ...row, paymentCompleted: existing?.paymentCompleted ?? false }
-        if (existing) {
-          updateCustomer(existing.id, input)
-          updated++
-        } else {
-          createCustomer(input)
-          added++
+      try {
+        for (const row of withName) {
+          const existing = await findCustomerByNameAndDate(row.name, row.diagnosisDate)
+          const input: ImportRow = { ...row, paymentCompleted: existing?.paymentCompleted ?? false }
+          if (existing) {
+            await updateCustomer(existing.id, input)
+            updated++
+          } else {
+            await createCustomer(input)
+            added++
+          }
         }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        setError(
+          `Firestore への保存でエラーになりました: ${msg}。Firebase のルール・ネットワーク・件数（一度に多すぎる場合は CSV 取り込みで分割）を確認してください。`
+        )
+        setSyncing(false)
+        return
       }
       setStoredSyncUrl(syncUrl.trim())
       setResult({ added, updated })
@@ -114,63 +159,86 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
       setError('同期用URLを入力するか、スプレッドシートにスクリプトを設定してください。')
       return
     }
-    let url = normalizeSyncUrl(rawUrl)
-    url = appendSpreadsheetId(url, spreadsheetId)
-    if (url !== rawUrl && url !== normalizeSyncUrl(rawUrl)) setSyncUrl(normalizeSyncUrl(rawUrl))
+    const normalized = normalizeSyncUrl(rawUrl)
+    if (normalized !== rawUrl) setSyncUrl(normalized)
+    const plainUrl = appendSpreadsheetId(normalized, spreadsheetId)
+
     setError(null)
     setResult(null)
     setSyncing(true)
 
+    // Vercel 本番など: 同じオリジンの /api があればサーバー経由で JSON を取得（JSONP より確実）
+    if (!useProxy) {
+      try {
+        const proxyRes = await fetch(`/api/spreadsheet-proxy?url=${encodeURIComponent(plainUrl)}`)
+        if (proxyRes.ok) {
+          const json = (await proxyRes.json()) as { headers?: string[]; rows?: string[][]; error?: string }
+          await processSyncData(json)
+          return
+        }
+        if (proxyRes.status !== 404) {
+          let errMsg = `同期の取得に失敗しました（${proxyRes.status}）`
+          try {
+            const errBody = (await proxyRes.json()) as { error?: string }
+            if (errBody.error) errMsg = errBody.error
+          } catch {
+            /* ignore */
+          }
+          if (proxyRes.status === 408 || proxyRes.status === 504) {
+            errMsg =
+              '取得がタイムアウトしました（408/504）。スプレッドシートの行数が多いと Google の応答が遅くなります。「Load failed のときはプロキシ経由」のチェックを外して再試行するか、数分おいてから再度お試しください。改善しない場合はスプレッドシートを CSV でダウンロードし、「CSV取り込み」で取り込んでください。'
+          }
+          setError(errMsg)
+          setSyncing(false)
+          return
+        }
+      } catch {
+        /* ローカル開発など API なし → 下の JSONP へ */
+      }
+    }
+
     if (useProxy) {
       try {
-        const proxyUrl = CORS_PROXY + encodeURIComponent(url)
-        const res = await fetch(proxyUrl)
-        if (!res.ok) throw new Error(`取得に失敗しました（${res.status}）`)
-        const text = await res.text()
-        const trimmed = text.trim()
-        if (trimmed.startsWith('<')) {
-          setError('サーバーがHTMLを返しました（JSONではありません）。「Load failed のときはプロキシ経由で取得」のチェックを外し、まずブラウザで同期用URL（＋?spreadsheetId=スプレッドシートID）を開いて [Advanced] → [Go to … (unsafe)] で許可してから、もう一度「今すぐ同期」を試してください。')
-          setSyncing(false)
-          return
-        }
-        let json: { headers?: string[]; rows?: string[][]; error?: string }
-        try {
-          json = JSON.parse(text) as { headers?: string[]; rows?: string[][]; error?: string }
-        } catch (parseErr) {
-          setError('応答の解析に失敗しました（JSON Parse error）。同期用URL・スプレッドシートIDを確認し、ブラウザでそのURLを開いて認証画面なら [Advanced] → 進む で許可してから再度お試しください。')
-          setSyncing(false)
-          return
-        }
-        processSyncData(json)
+        const json = await fetchSheetJsonViaAllorigins(plainUrl)
+        await processSyncData(json)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'プロキシ経由の取得に失敗しました。URLを確認するか、プロキシなしで試してください。')
+        setError(err instanceof Error ? err.message : 'プロキシ経由の取得に失敗しました。URLを確認してください。')
         setSyncing(false)
       }
       return
     }
 
     const callbackName = `__syncCallback_${Date.now()}`
-    const separator = url.includes('?') ? '&' : '?'
-    const scriptUrl = `${url}${separator}callback=${encodeURIComponent(callbackName)}`
+    const separator = plainUrl.includes('?') ? '&' : '?'
+    const scriptUrl = `${plainUrl}${separator}callback=${encodeURIComponent(callbackName)}`
 
     const timeoutId = window.setTimeout(() => {
       if ((window as unknown as Record<string, unknown>)[callbackName]) {
         (window as unknown as Record<string, unknown>)[callbackName] = null
-        const script = document.getElementById(`sync-script-${callbackName}`)
-        if (script) script.remove()
-        setError('タイムアウトしました。「Load failed のときはプロキシ経由で取得」にチェックを入れて再度お試しください。')
-        setSyncing(false)
+        const scriptEl = document.getElementById(`sync-script-${callbackName}`)
+        if (scriptEl) scriptEl.remove()
+        void (async () => {
+          try {
+            const json = await fetchSheetJsonViaAllorigins(plainUrl)
+            await processSyncData(json)
+          } catch {
+            setError(
+              'タイムアウトしました（20秒）。JSONP が応答しませんでした。プロキシ経由を試しても失敗した場合は、行数が多い可能性があります。CSV取り込みをご利用ください。'
+            )
+            setSyncing(false)
+          }
+        })()
       }
     }, 20000)
 
-    const resolve = (data: { headers?: string[]; rows?: string[][] }) => {
+    const resolve = async (data: { headers?: string[]; rows?: string[][] }) => {
       window.clearTimeout(timeoutId)
       const win = window as unknown as Record<string, unknown>
       if (win[callbackName]) {
         win[callbackName] = null
         const script = document.getElementById(`sync-script-${callbackName}`)
         if (script) script.remove()
-        processSyncData(data)
+        await processSyncData(data)
       }
     }
 
@@ -186,8 +254,19 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
       window.clearTimeout(timeoutId)
       ;(window as unknown as Record<string, unknown>)[callbackName] = null
       script.remove()
-      setError('読み込みに失敗しました（Load failed）。下の「Load failed のときはプロキシ経由で取得」にチェックを入れて、もう一度「今すぐ同期」を押してください。')
-      setSyncing(false)
+      // JSONP がブロックされる環境では、自動でプロキシ経由（JSON）を試す
+      void (async () => {
+        try {
+          const json = await fetchSheetJsonViaAllorigins(plainUrl)
+          await processSyncData(json)
+        } catch (fallbackErr) {
+          const detail = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)
+          setError(
+            `読み込みに失敗しました（Load failed）。別経路の再試行も失敗: ${detail}。同期用URL（/exec）とスプレッドシートIDを確認するか、下の「プロキシ経由」にチェックを入れて再試行、Vercel の本番URLで開く、または「CSV取り込み」をご利用ください。`
+          )
+          setSyncing(false)
+        }
+      })()
     }
     document.body.appendChild(script)
   }, [syncUrl, spreadsheetId, useProxy, processSyncData])
@@ -235,7 +314,10 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
                 URLを保存
               </button>
             </div>
-            <p className="sync-url-hint">※ <strong>/exec</strong> で終わるURLを使ってください。<strong>/dev</strong> で終わっている場合は、同期時に自動で /exec に変換します。</p>
+            <p className="sync-url-hint">
+              ※ <strong>/exec</strong> で終わるURLを使ってください（Apps Script の「デプロイを管理」→「ウェブアプリ」の<strong>コピー</strong>で取ったもの）。説明用の{' '}
+              <code>xxxx</code> や <code>1AbC</code> のような<strong>例の文字</strong>は入れず、コピーしたそのままを貼ってください。
+            </p>
           </div>
           <div className="field">
             <label htmlFor="spreadsheet-id">スプレッドシートID（必須）</label>

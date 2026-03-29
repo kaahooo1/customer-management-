@@ -25,21 +25,18 @@ function doGet(e) {
   var callback = params.callback || '';
   var spreadsheetId = params.spreadsheetId || params.id || '';
 
-  var spreadsheet = null;
-  if (spreadsheetId) {
-    try {
-      spreadsheet = SpreadsheetApp.openById(spreadsheetId);
-    } catch (err) {
-      return respond({ error: 'スプレッドシートを開けません。spreadsheetId を確認してください。' }, callback);
-    }
-  } else {
-    spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  // ウェブアプリ実行時は「アクティブなスプレッドシート」がないため、必ず spreadsheetId で開く（getActiveSheet エラーを防ぐ）
+  if (!spreadsheetId) {
+    return respond({
+      error: 'spreadsheetId が必要です。顧客管理システムの「スプレッドシートID」を入力するか、URL に ?spreadsheetId=（/d/ と /edit のあいだのID） を付けてください。'
+    }, callback);
   }
 
-  if (!spreadsheet) {
-    return respond({
-      error: '同期用URLに spreadsheetId を付けてください。例: …/exec?spreadsheetId=1ABC... （スプレッドシートのURLの /d/ と /edit のあいだの英数字）'
-    }, callback);
+  var spreadsheet;
+  try {
+    spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+  } catch (err) {
+    return respond({ error: 'スプレッドシートを開けません。spreadsheetId を確認してください。' }, callback);
   }
 
   var sheet = spreadsheet.getSheets()[0];

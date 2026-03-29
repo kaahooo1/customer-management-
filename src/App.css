@@ -14,12 +14,73 @@
   gap: 1rem;
 }
 
+.title-block {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .title {
   margin: 0;
   font-size: 1.35rem;
   font-weight: 700;
   color: var(--primary);
   letter-spacing: 0.02em;
+}
+
+.storage-mode {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.storage-mode.is-cloud {
+  color: #1565c0;
+}
+
+.storage-mode.is-local {
+  color: #5d4037;
+}
+
+.banner-env-hint {
+  margin: 0 1.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: #fff8e1;
+  color: #5d4037;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  border: 1px solid #ffe082;
+}
+
+.banner-env-hint strong {
+  font-weight: 700;
+}
+
+.banner-env-code {
+  font-size: 0.82rem;
+  word-break: break-all;
+}
+
+.banner-cloud-error {
+  margin: 0 1.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: #ffebee;
+  color: #b71c1c;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  border: 1px solid #ffcdd2;
+}
+
+.banner-cloud-error strong {
+  font-weight: 700;
+}
+
+.main .loading {
+  padding: 2rem;
+  text-align: center;
+  color: var(--text-muted);
 }
 
 .header-actions {

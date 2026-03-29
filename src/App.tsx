@@ -1,11 +1,19 @@
-import { useState, useMemo, useCallback } from 'react'
-import { loadCustomers, createCustomer, updateCustomer, deleteCustomer } from './lib/storage'
+import { useState, useMemo, useCallback, useEffect } from 'react'
+import {
+  loadCustomers,
+  createCustomer,
+  updateCustomer,
+  deleteCustomer,
+  subscribeCustomers,
+  useFirestore,
+} from './lib/storageAdapter'
 import type { Customer, CustomerInput } from './types/customer'
 import { CustomerList } from './components/CustomerList'
 import { CustomerForm } from './components/CustomerForm'
 import { ImportCSV } from './components/ImportCSV'
 import { SpreadsheetSync } from './components/SpreadsheetSync'
 import { MonthlyView } from './components/MonthlyView'
+import { getMissingFirebaseEnvKeys } from './lib/firebase'
 import './App.css'
 
 function searchableText(c: Customer): string {
@@ -22,14 +30,45 @@ function searchableText(c: Customer): string {
   ].join(' ').toLowerCase()
 }
 
+const refreshCustomers = (setCustomers: (c: Customer[]) => void) => {
+  loadCustomers().then(setCustomers)
+}
+
 export default function App() {
-  const [customers, setCustomers] = useState<Customer[]>(loadCustomers)
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [loading, setLoading] = useState(true)
+  const [cloudSubscribeError, setCloudSubscribeError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<Customer | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [showSync, setShowSync] = useState(false)
   const [viewMode, setViewMode] = useState<'list' | 'month'>('list')
+
+  const isCloud = useFirestore()
+
+  useEffect(() => {
+    if (isCloud) {
+      setLoading(true)
+      setCloudSubscribeError(null)
+      const unsub = subscribeCustomers(
+        (list) => {
+          setCustomers(list)
+          setLoading(false)
+          setCloudSubscribeError(null)
+        },
+        (message) => {
+          setCloudSubscribeError(message)
+          setLoading(false)
+        }
+      )
+      return unsub
+    }
+    setCloudSubscribeError(null)
+    loadCustomers()
+      .then(setCustomers)
+      .finally(() => setLoading(false))
+  }, [])
 
   const filtered = useMemo(() => {
     if (!search.trim()) return customers
@@ -38,17 +77,17 @@ export default function App() {
   }, [customers, search])
 
   const handleSave = useCallback(
-    (data: CustomerInput) => {
+    async (data: CustomerInput) => {
       if (editing) {
-        const updated = updateCustomer(editing.id, data)
+        const updated = await updateCustomer(editing.id, data)
         if (updated) {
-          setCustomers(loadCustomers())
+          refreshCustomers(setCustomers)
           setEditing(null)
           setShowForm(false)
         }
       } else {
-        createCustomer(data)
-        setCustomers(loadCustomers())
+        await createCustomer(data)
+        refreshCustomers(setCustomers)
         setShowForm(false)
       }
     },
@@ -60,14 +99,13 @@ export default function App() {
     setShowForm(true)
   }, [])
 
-  const handleDelete = useCallback((id: string) => {
-    if (window.confirm('この顧客を削除してもよろしいですか？')) {
-      deleteCustomer(id)
-      setCustomers(loadCustomers())
-      if (editing?.id === id) {
-        setEditing(null)
-        setShowForm(false)
-      }
+  const handleDelete = useCallback(async (id: string) => {
+    if (!window.confirm('この顧客を削除してもよろしいですか？')) return
+    await deleteCustomer(id)
+    refreshCustomers(setCustomers)
+    if (editing?.id === id) {
+      setEditing(null)
+      setShowForm(false)
     }
   }, [editing?.id])
 
@@ -79,7 +117,22 @@ export default function App() {
   return (
     <div className="app">
       <header className="header">
-        <h1 className="title">顧客管理システム</h1>
+        <div className="title-block">
+          <h1 className="title">顧客管理システム</h1>
+          <p
+            className={`storage-mode ${isCloud ? 'is-cloud' : 'is-local'}`}
+            role="status"
+            title={
+              isCloud
+                ? `Firebase プロジェクト: ${import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '（不明）'}`
+                : 'VITE_FIREBASE_* がビルドに含まれていません。Vercel の環境変数と再デプロイを確認してください。'
+            }
+          >
+            {isCloud
+              ? '保存先: Firebase（クラウド）・他端末と自動同期'
+              : '保存先: このブラウザのみ（ローカル）'}
+          </p>
+        </div>
         <div className="header-actions">
           <input
             type="search"
@@ -131,8 +184,29 @@ export default function App() {
         </div>
       </header>
 
+      {cloudSubscribeError && (
+        <div className="banner-cloud-error" role="alert">
+          <strong>クラウド接続エラー:</strong> {cloudSubscribeError}
+        </div>
+      )}
+
+      {!isCloud && import.meta.env.PROD && (
+        <div className="banner-env-hint" role="status">
+          <strong>本番に Firebase の環境変数がビルドに含まれていません（「ローカル」表示のまま）。</strong>
+          不足している変数:{' '}
+          <code className="banner-env-code">
+            {getMissingFirebaseEnvKeys().join(', ') || '（不明）'}
+          </code>
+          。Vercel の Settings → Environment Variables を確認し、Deployments から Redeploy。それでも直らない場合は
+          <strong> この修正を含む最新コードを Git に push </strong>
+          してから再デプロイしてください。
+        </div>
+      )}
+
       <main className="main">
-        {viewMode === 'list' ? (
+        {loading ? (
+          <p className="loading">読み込み中...</p>
+        ) : viewMode === 'list' ? (
           <CustomerList
             customers={filtered}
             onEdit={handleEdit}
@@ -155,14 +229,14 @@ export default function App() {
       {showImport && (
         <ImportCSV
           onClose={() => setShowImport(false)}
-          onImported={() => setCustomers(loadCustomers())}
+          onImported={() => refreshCustomers(setCustomers)}
         />
       )}
 
       {showSync && (
         <SpreadsheetSync
           onClose={() => setShowSync(false)}
-          onSynced={() => setCustomers(loadCustomers())}
+          onSynced={() => refreshCustomers(setCustomers)}
         />
       )}
     </div>

@@ -120,7 +120,7 @@ export function CustomerForm({ initial, onSave, onClose }: CustomerFormProps) {
             </div>
             <div className="field">
               <label htmlFor="birthDate">生年月日</label>
-              <input id="birthDate" type="text" value={form.birthDate} onChange={(e) => update('birthDate', e.target.value)} placeholder="1990年1月1日" />
+              <input id="birthDate" type="text" value={form.birthDate} onChange={(e) => update('birthDate', e.target.value)} placeholder="1990/01/01" />
             </div>
             <div className="field">
               <label htmlFor="occupation">ご職業</label>

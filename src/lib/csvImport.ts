@@ -1,3 +1,6 @@
+import { cleanDiagnosisDateText } from './diagnosisDateText'
+import { normalizeBirthDateWestern } from './birthDateText'
+
 /**
  * CSV 1行をパース（ダブルクォート内のカンマ・改行を考慮）
  */
@@ -123,8 +126,8 @@ export function mapCSVToImportRows(headers: string[], rows: string[][]): ImportR
     result.push({
       name: get('name'),
       applicationType: get('applicationType'),
-      diagnosisDate: get('diagnosisDate'),
-      birthDate: get('birthDate'),
+      diagnosisDate: cleanDiagnosisDateText(get('diagnosisDate')),
+      birthDate: normalizeBirthDateWestern(get('birthDate')),
       occupation: get('occupation'),
       isMarried: get('isMarried'),
       hasChildren: get('hasChildren'),

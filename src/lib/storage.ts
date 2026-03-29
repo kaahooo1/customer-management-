@@ -1,4 +1,6 @@
 import type { Customer } from '../types/customer'
+import { cleanDiagnosisDateText } from './diagnosisDateText'
+import { normalizeBirthDateWestern } from './birthDateText'
 
 const STORAGE_KEY = 'customer-management-customers'
 
@@ -22,14 +24,18 @@ const DEFAULT_FIELDS: Partial<Customer> = {
   diagnosticianMemo: '',
 }
 
-function normalizeCustomer(raw: Record<string, unknown>): Customer {
+export function normalizeCustomer(raw: Record<string, unknown>): Customer {
   const c = raw as Partial<Customer> & { company?: string }
   return {
     id: typeof c.id === 'string' ? c.id : '',
     name: typeof c.name === 'string' ? c.name : '',
     applicationType: typeof c.applicationType === 'string' ? c.applicationType : (DEFAULT_FIELDS.applicationType ?? ''),
-    diagnosisDate: typeof c.diagnosisDate === 'string' ? c.diagnosisDate : (DEFAULT_FIELDS.diagnosisDate ?? ''),
-    birthDate: typeof c.birthDate === 'string' ? c.birthDate : (DEFAULT_FIELDS.birthDate ?? ''),
+    diagnosisDate: cleanDiagnosisDateText(
+      typeof c.diagnosisDate === 'string' ? c.diagnosisDate : (DEFAULT_FIELDS.diagnosisDate ?? '')
+    ),
+    birthDate: normalizeBirthDateWestern(
+      typeof c.birthDate === 'string' ? c.birthDate : (DEFAULT_FIELDS.birthDate ?? '')
+    ),
     occupation: typeof c.occupation === 'string' ? c.occupation : (DEFAULT_FIELDS.occupation ?? ''),
     isMarried: typeof c.isMarried === 'string' ? c.isMarried : (DEFAULT_FIELDS.isMarried ?? ''),
     hasChildren: typeof c.hasChildren === 'string' ? c.hasChildren : (DEFAULT_FIELDS.hasChildren ?? ''),
@@ -71,12 +77,12 @@ function generateId(): string {
 
 export function createCustomer(input: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>): Customer {
   const now = new Date().toISOString()
-  const customer: Customer = {
+  const customer = normalizeCustomer({
+    ...(input as unknown as Record<string, unknown>),
     id: generateId(),
-    ...input,
     createdAt: now,
     updatedAt: now,
-  }
+  })
   const list = loadCustomers()
   list.push(customer)
   saveCustomers(list)

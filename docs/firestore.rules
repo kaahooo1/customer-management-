@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 顧客管理システム: 誰でも読み書き可能（URLを知っている人だけがアクセスする前提）
+    // 本番では必要に応じて認証や制限を追加してください
+    //
+    // 「ロックモード」で allow read, write: if false; だけだとクライアントはすべて拒否されます。
+    // 下の customers ルールを追加したら「公開」まで行うこと。迷う場合はワイルドカードの
+    // deny ブロックごと消して、このファイルの内容だけに差し替えても構いません。
+    match /customers/{customerId} {
+      allow read, write: if true;
+    }
+  }
+}

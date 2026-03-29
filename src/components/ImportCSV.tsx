@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 import { parseCSV, mapCSVToImportRows, readFileAsText, type ImportRow } from '../lib/csvImport'
-import { createCustomer } from '../lib/storage'
+import { createCustomer } from '../lib/storageAdapter'
 import './ImportCSV.css'
 
 interface ImportCSVProps {
@@ -43,11 +43,11 @@ export function ImportCSV({ onClose, onImported }: ImportCSVProps) {
     }
   }, [])
 
-  const handleImport = useCallback(() => {
+  const handleImport = useCallback(async () => {
     setImporting(true)
     try {
       for (const row of rows) {
-        createCustomer(row)
+        await createCustomer(row)
       }
       onImported()
       onClose()
