@@ -16,6 +16,8 @@ done
 n=${#CLIPS[@]}
 for i in $(seq 0 $((n-1))); do filt+="[v$i]"; done
 sub="subtitles=subtitles.ass"; [ -n "$FONTSDIR" ] && sub+=":fontsdir=$FONTSDIR"
+[ -n "${NO_SUBS:-}" ] && sub="null"   # NO_SUBS=1 で文字なし版
+OUT="${OUT:-reel_final.mp4}"
 filt+="concat=n=$n:v=1:a=0,$sub,fade=t=out:st=26.4:d=0.6[v]"
 
 amap=(); idx=$n; mix=""
@@ -26,5 +28,5 @@ elif [ -f narration.mp3 ]; then filt+=";${mix%;}"; filt="${filt/\[na\]/[a]}"; am
 elif [ -f bgm.mp3 ]; then filt+=";${mix%;}"; filt="${filt/\[ba\]/[a]}"; amap=(-map "[a]"); fi
 
 ffmpeg -y "${args[@]}" -filter_complex "$filt" -map "[v]" "${amap[@]}" \
-  -t 27 -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart reel_final.mp4
-echo "書き出し完了: $(pwd)/reel_final.mp4"
+  -t 27 -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart "$OUT"
+echo "書き出し完了: $(pwd)/$OUT"
