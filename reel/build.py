@@ -17,17 +17,17 @@ def run(cmd):
     subprocess.run(cmd, check=True)
 
 # (source, start, dur, crop_x for 1280x720 sources or None, pan direction)
-shots = [
-    ("D", 50.9, 3.0, None, 1, 0.7),   # 0-3   頭皮・分け目アップ
-    ("D", 39.6, 3.0, None, -1),  # 3-6   髪をかき分ける
-    ("C", 17.5, 3.0, 400, 1),    # 6-9   頭頂部アップ
-    ("C", 0.3, 3.0, 300, -1),   # 9-12  施術前の頭皮
-    ("D", 4.0, 2.0, None, 1),    # 12-14 機械を使った施術
-    ("B", 2.3, 2.0, None, -1),   # 14-16
-    ("A", 0.2, 2.0, 170, 1),     # 16-18 丁寧な施術
-    ("B", 13.0, 2.0, None, -1),  # 18-20
-    ("B", 0.3, 2.5, None, 1),    # 20-22.5 少し引き
-    ("D", 0.3, 2.5, None, -1),   # 22.5-25
+shots = [  # all windows chosen from low-shake sections, no faces
+    ("D", 50.6, 3.0, None, 1, 0.8),  # 0-3   頭皮・分け目アップ
+    ("D", 40.5, 3.0, None, -1),      # 3-6   髪をかき分ける
+    ("C", 20.5, 3.0, 400, 1),        # 6-9   頭頂部アップ
+    ("C", 0.1, 3.0, 300, -1),        # 9-12  施術前の頭皮
+    ("D", 9.0, 2.0, None, 1),        # 12-14 機械を使った施術
+    ("B", 14.0, 2.0, None, -1),      # 14-16
+    ("C", 25.0, 2.0, 380, 1),        # 16-18 丁寧な施術
+    ("B", 16.5, 2.0, None, -1),      # 18-20
+    ("B", 23.0, 2.5, None, 1),       # 20-22.5 少し引き
+    ("D", 31.0, 2.5, None, -1),      # 22.5-25
 ]
 grade = "eq=brightness=0.02:contrast=1.02:saturation=0.93,colorbalance=rs=0.03:gs=0.01:bs=-0.03"
 parts = []
@@ -35,7 +35,7 @@ for i, (k, ss, d, cx, dirn, *sp) in enumerate(shots):
     sp = sp[0] if sp else 1.0
     pre = f"crop=405:720:{cx}:0," if cx is not None else ""
     xexpr = f"(iw-1080)*t/{d}" if dirn > 0 else f"(iw-1080)*(1-t/{d})"
-    vf = f"setpts=PTS/{sp},{pre}scale=1146:2038:flags=lanczos,crop=1080:1920:'{xexpr}':'(ih-1920)/2',{grade},fps=30,setsar=1"
+    vf = f"setpts=PTS/{sp},{pre}deshake=edge=mirror,scale=1146:2038:flags=lanczos,crop=1080:1920:'{xexpr}':'(ih-1920)/2',{grade},fps=30,setsar=1"
     if i == 0:
         vf += ",fade=in:st=0:d=0.6"
     if i == len(shots) - 1:
@@ -66,8 +66,8 @@ run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{W}/li
 
 # ---- captions: brush-style handwritten font, white, slightly slanted, centered ----
 from PIL import ImageDraw, ImageFont
-BRUSH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "YujiSyuku.ttf")
-SHEAR = 0.2  # italic slant
+CAPFONT = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc"  # bold Mincho (index 0 = JP)
+SHEAR = 0.0
 
 def caption_png(path, lines, center_y):
     """lines: [(text, size)] -> full-frame transparent PNG"""
@@ -75,17 +75,17 @@ def caption_png(path, lines, center_y):
     d = ImageDraw.Draw(lay)
     fitted = []
     for txt, size in lines:
-        ft = ImageFont.truetype(BRUSH, size)
+        ft = ImageFont.truetype(CAPFONT, size, index=0)
         w = d.textlength(txt, font=ft)
-        if w > 900:
-            size = int(size * 900 / w); ft = ImageFont.truetype(BRUSH, size)
+        if w > 960:
+            size = int(size * 960 / w); ft = ImageFont.truetype(CAPFONT, size, index=0)
         fitted.append((txt, size, ft))
     gap = 1.32
     tot = sum(s * gap for _, s, _ in fitted)
     y = center_y - tot / 2
     for txt, s, ft in fitted:
         d.text((540, y + s * gap / 2), txt, font=ft, fill=(255, 255, 255, 255), anchor="mm",
-               stroke_width=max(1, s // 60), stroke_fill=(255, 255, 255, 255))
+               stroke_width=0)
         y += s * gap
     # slant around the text block's center line
     lay = lay.transform(lay.size, Image.AFFINE, (1, SHEAR, -SHEAR * center_y, 0, 1, 0), Image.BICUBIC)
@@ -98,16 +98,16 @@ def caption_png(path, lines, center_y):
 
 CY = 900  # mid-screen, clear of Reels UI
 caps = [
-    (0.4, 2.95, [("年齢のせい", 160), ("だと諦めていませんか？", 78)], CY),
-    (3.2, 5.9, [("最近、分け目が", 100), ("目立つようになった。", 100)], CY),
-    (6.2, 8.9, [("髪のボリュームが", 100), ("減ってきた。", 100)], CY),
-    (9.2, 11.9, [("年齢を重ねるとともに", 92), ("変化する髪や頭皮。", 92)], CY),
-    (12.2, 15.9, [("だからこそ、", 92), ("今から始める", 92), ("頭皮ケアが大切です。", 92)], CY),
-    (16.2, 19.9, [("健やかな髪を育むための", 88), ("頭皮環境づくり。", 88)], CY),
-    (20.2, 24.7, [("何歳になっても、", 90), ("自分の髪に", 90), ("自信を持ってほしいから。", 90)], CY),
-    (25.6, 30.0, [("諦める前に、", 100), ("まずはご相談ください。", 100)], 760),
-    (26.4, 30.0, [(SALON, 120)], 1060),
-    (26.9, 30.0, [(BOOK, 46)], 1210),
+    (0.4, 2.95, [("年齢のせい", 180), ("だと諦めていませんか？", 84)], CY),
+    (3.2, 5.9, [("最近、分け目が", 104), ("目立つようになった。", 104)], CY),
+    (6.2, 8.9, [("髪のボリュームが", 104), ("減ってきた。", 104)], CY),
+    (9.2, 11.9, [("年齢を重ねるとともに", 96), ("変化する髪や頭皮。", 96)], CY),
+    (12.2, 15.9, [("だからこそ、", 96), ("今から始める", 96), ("頭皮ケアが大切です。", 96)], CY),
+    (16.2, 19.9, [("健やかな髪を育むための", 90), ("頭皮環境づくり。", 90)], CY),
+    (20.2, 24.7, [("何歳になっても、", 92), ("自分の髪に", 92), ("自信を持ってほしいから。", 92)], CY),
+    (25.6, 30.0, [("諦める前に、", 104), ("まずはご相談ください。", 104)], 760),
+    (26.4, 30.0, [(SALON, 130)], 1070),
+    (26.9, 30.0, [(BOOK, 46)], 1230),
 ]
 inputs, chain, prev = [], [], "[0:v]"
 for i, (t0, t1, lines, cy) in enumerate(caps):
