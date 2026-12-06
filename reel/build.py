@@ -1,7 +1,7 @@
 import subprocess, os, glob, sys
 from PIL import Image, ImageFilter
 
-SALON = os.environ.get("SALON", "サロン名")
+SALON = os.environ.get("SALON", "MUNI")
 BOOK = os.environ.get("BOOK", "ご予約・ご相談はプロフィールのリンクから")
 S = "/tmp/claude-0/s/531160220645/scratchpad"
 U = "/root/.claude/uploads/ebc2d9dd-c21b-5dbe-98d6-fb4dc2a3076c"
@@ -64,56 +64,63 @@ with open(f"{W}/list.txt", "w") as f:
 run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{W}/list.txt",
      "-c", "copy", f"{W}/cut.mp4"])
 
-# bottom gradient for legibility (only under captions, not end card)
-g = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-px = g.load()
-for y in range(1920):
-    a = 0
-    if 950 <= y <= 1650:
-        c = 1 - abs(y - 1300) / 350
-        a = int(120 * max(0, c) ** 0.8)
-    for x in range(1080):
-        px[x, y] = (20, 12, 8, a)
-g.save(f"{W}/grad.png")
+# ---- captions: brush-style handwritten font, white, slightly slanted, centered ----
+from PIL import ImageDraw, ImageFont
+BRUSH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "YujiSyuku.ttf")
+SHEAR = 0.2  # italic slant
 
-# captions: (start, end, [(text, size, font, y)])
-L = lambda t, s=60, f=FONT: (t, s, f)
-caps = [
-    (0.4, 2.95, [L("年齢のせい", 118, FONT_B), L("だと諦めていませんか？", 64)]),
-    (3.2, 5.9, [L("最近、分け目が"), L("目立つようになった。")]),
-    (6.2, 8.9, [L("髪のボリュームが"), L("減ってきた。")]),
-    (9.2, 11.9, [L("年齢を重ねるとともに"), L("変化する髪や頭皮。")]),
-    (12.2, 15.9, [L("だからこそ、"), L("今から始める頭皮ケアが"), L("大切です。")]),
-    (16.2, 19.9, [L("健やかな髪を育むための"), L("頭皮環境づくり。")]),
-    (20.2, 24.7, [L("何歳になっても、"), L("自分の髪に"), L("自信を持ってほしいから。")]),
-]
-end = (25.6, 30.0, [L("諦める前に、", 66), L("まずはご相談ください。", 66)])
-
-filters = []
-def add(t0, t1, lines, center_y, gap=1.45, fade=0.45):
-    tot = sum(s * gap for _, s, _ in lines)
+def caption_png(path, lines, center_y):
+    """lines: [(text, size)] -> full-frame transparent PNG"""
+    lay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    fitted = []
+    for txt, size in lines:
+        ft = ImageFont.truetype(BRUSH, size)
+        w = d.textlength(txt, font=ft)
+        if w > 900:
+            size = int(size * 900 / w); ft = ImageFont.truetype(BRUSH, size)
+        fitted.append((txt, size, ft))
+    gap = 1.32
+    tot = sum(s * gap for _, s, _ in fitted)
     y = center_y - tot / 2
-    alpha = (f"if(lt(t,{t0}),0,if(lt(t,{t0+fade}),(t-{t0})/{fade},"
-             f"if(lt(t,{t1-fade}),1,if(lt(t,{t1}),({t1}-t)/{fade},0))))")
-    for i, (txt, size, font) in enumerate(lines):
-        tf = f"{W}/t_{len(filters)}.txt"
-        open(tf, "w", encoding="utf-8").write(txt)
-        filters.append(
-            f"drawtext=fontfile={font}:textfile={tf}:fontsize={size}:fontcolor={IVORY}:"
-            f"shadowcolor=0x000000@0.55:shadowx=0:shadowy=3:"
-            f"x=(w-text_w)/2:y={int(y + (size*gap - size)/2)}:alpha='{alpha}':enable='between(t,{t0},{t1})'")
-        y += size * gap
+    for txt, s, ft in fitted:
+        d.text((540, y + s * gap / 2), txt, font=ft, fill=(255, 255, 255, 255), anchor="mm",
+               stroke_width=max(1, s // 60), stroke_fill=(255, 255, 255, 255))
+        y += s * gap
+    # slant around the text block's center line
+    lay = lay.transform(lay.size, Image.AFFINE, (1, SHEAR, -SHEAR * center_y, 0, 1, 0), Image.BICUBIC)
+    a = lay.split()[3]
+    shadow = a.filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * 0.55))
+    out = Image.new("RGBA", lay.size, (0, 0, 0, 0))
+    out.paste((25, 15, 10, 255), (0, 5), shadow)
+    out.alpha_composite(lay)
+    out.save(path)
 
-for t0, t1, lines in caps:
-    add(t0, t1, lines, 1300)
-add(end[0], end[1], end[2], 820, fade=0.6)
-add(26.4, 30.0, [L("─  " + SALON + "  ─", 56, FONT_B)], 1080, fade=0.6)
-add(26.9, 30.0, [L(BOOK, 38)], 1200, fade=0.6)
-
-vf = f"[0:v][1:v]overlay=0:0:enable='lt(t,25)'[b];[b]" + ",".join(filters) + ",fade=out:st=29.4:d=0.6[v]"
-run(["python3", f"{S}/bgm.py", f"{W}/bgm.wav"])
-run(["ffmpeg", "-v", "error", "-y", "-i", f"{W}/cut.mp4", "-loop", "1", "-i", f"{W}/grad.png",
-     "-i", f"{W}/bgm.wav", "-filter_complex", vf + ";[2:a]volume=0.9,afade=out:st=28:d=2[a]",
-     "-map", "[v]", "-map", "[a]", "-t", "30", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", OUT])
+CY = 900  # mid-screen, clear of Reels UI
+caps = [
+    (0.4, 2.95, [("年齢のせい", 160), ("だと諦めていませんか？", 78)], CY),
+    (3.2, 5.9, [("最近、分け目が", 100), ("目立つようになった。", 100)], CY),
+    (6.2, 8.9, [("髪のボリュームが", 100), ("減ってきた。", 100)], CY),
+    (9.2, 11.9, [("年齢を重ねるとともに", 92), ("変化する髪や頭皮。", 92)], CY),
+    (12.2, 15.9, [("だからこそ、", 92), ("今から始める", 92), ("頭皮ケアが大切です。", 92)], CY),
+    (16.2, 19.9, [("健やかな髪を育むための", 88), ("頭皮環境づくり。", 88)], CY),
+    (20.2, 24.7, [("何歳になっても、", 90), ("自分の髪に", 90), ("自信を持ってほしいから。", 90)], CY),
+    (25.6, 30.0, [("諦める前に、", 100), ("まずはご相談ください。", 100)], 760),
+    (26.4, 30.0, [(SALON, 120)], 1060),
+    (26.9, 30.0, [(BOOK, 46)], 1210),
+]
+inputs, chain, prev = [], [], "[0:v]"
+for i, (t0, t1, lines, cy) in enumerate(caps):
+    p = f"{W}/cap{i}.png"
+    caption_png(p, lines, cy)
+    inputs += ["-loop", "1", "-t", f"{t1 - t0:.2f}", "-i", p]
+    fd = 0.45 if t0 < 25 else 0.6
+    chain.append(f"[{i+1}:v]format=rgba,fade=in:st=0:d={fd}:alpha=1,"
+                 f"fade=out:st={t1 - t0 - fd:.2f}:d={fd}:alpha=1,setpts=PTS+{t0}/TB[c{i}]")
+    chain.append(f"{prev}[c{i}]overlay=0:0:eof_action=pass[o{i}]")
+    prev = f"[o{i}]"
+vf = ";".join(chain) + f";{prev}fade=out:st=29.4:d=0.6[v]"
+run(["ffmpeg", "-v", "error", "-y", "-i", f"{W}/cut.mp4", *inputs,
+     "-filter_complex", vf, "-map", "[v]", "-an", "-t", "30", "-c:v", "libx264", "-preset", "medium",
+     "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", OUT])
 print("done", OUT)
