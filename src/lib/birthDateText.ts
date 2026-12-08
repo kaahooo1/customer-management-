@@ -9,6 +9,9 @@ function eraToGregorianYear(era: string, yearInEra: number): number | null {
   return null
 }
 
+const EN_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const ERA_ABBR: Record<string, string> = { R: '令和', H: '平成', S: '昭和', 令: '令和', 平: '平成', 昭: '昭和' }
+
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
 }
@@ -24,7 +27,7 @@ function parseEraYearPart(raw: string): number {
  * Googleフォーム回答の「○年○月○日」「日本標準時」等に対応。
  */
 export function normalizeBirthDateWestern(value: string): string {
-  let t = (value ?? '').trim()
+  let t = (value ?? '').normalize('NFKC').trim()
   if (!t) return ''
 
   t = t.replace(/\s*[（(]?\s*日本標準時\s*[）)]?/g, '')
@@ -44,8 +47,23 @@ export function normalizeBirthDateWestern(value: string): string {
   const cutTime = t.match(/^(.+?)(?:\s+\d{1,2}:\d{2}|T\d{1,2}:)/)
   if (cutTime) t = cutTime[1].trim()
 
-  // 和暦: 令和3年1月5日 / 平成元年4月1日
-  const era = t.match(/^(令和|平成|昭和|大正|明治)(元|\d{1,2})年(\d{1,2})月(\d{1,2})日?/)
+  // 英語表記: Sat Mar 02 2024（旧バージョンの同期で入った形式）
+  const en = t.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/i)
+  if (en) {
+    const m = EN_MONTHS.indexOf(en[1].slice(0, 3).toLowerCase()) + 1
+    return `${en[3]}/${pad2(m)}/${pad2(parseInt(en[2], 10))}`
+  }
+
+  // 和暦の略記: R6.3.2 / H10/1/5 / 令6.3.2
+  const eraShort = t.match(/^(R|H|S|令|平|昭)\s*(元|\d{1,2})[./年](\d{1,2})[./月](\d{1,2})日?/i)
+  if (eraShort) {
+    const eraName = ERA_ABBR[eraShort[1].toUpperCase()]
+    const gy = eraToGregorianYear(eraName, parseEraYearPart(eraShort[2]))
+    if (gy !== null) return `${gy}/${pad2(parseInt(eraShort[3], 10))}/${pad2(parseInt(eraShort[4], 10))}`
+  }
+
+  // 和暦: 令和3年1月5日 / 平成元年4月1日 / 令和6/3/2
+  const era = t.match(/^(令和|平成|昭和|大正|明治)\s*(元|\d{1,2})[年./](\d{1,2})[月./](\d{1,2})日?/)
   if (era) {
     const yIn = parseEraYearPart(era[2])
     const gy = eraToGregorianYear(era[1], yIn)
