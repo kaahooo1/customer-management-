@@ -39,20 +39,48 @@ function doGet(e) {
     return respond({ error: 'スプレッドシートを開けません。spreadsheetId を確認してください。' }, callback);
   }
 
-  var sheet = spreadsheet.getSheets()[0];
-  if (!sheet) {
-    return respond({ error: 'シートがありません。' }, callback);
+  // 「お名前」列があるシートをすべて読む（「フォームの回答 1」「未入力」など）。
+  // 「診断結果」のように「お名前」列がないシートは読み飛ばす。
+  // 見出しはシートごとに違ってもよい（同じ見出し名の列どうしでまとめる）。
+  var headers = [];
+  var headerIndex = {};
+  var rows = [];
+  var sheets = spreadsheet.getSheets();
+  for (var s = 0; s < sheets.length; s++) {
+    // getDisplayValues: 日付をシートの表示どおり（例 2024/03/02）の文字列で取得する
+    var data = sheets[s].getDataRange().getDisplayValues();
+    if (!data || data.length < 2) continue;
+    var sheetHeaders = data[0].map(function(cell) { return String(cell || '').trim(); });
+    if (sheetHeaders.indexOf('お名前') === -1) continue;
+
+    var colMap = sheetHeaders.map(function(h) {
+      if (!h) return -1;
+      if (!(h in headerIndex)) {
+        headerIndex[h] = headers.length;
+        headers.push(h);
+      }
+      return headerIndex[h];
+    });
+
+    for (var r = 1; r < data.length; r++) {
+      var out = [];
+      for (var c = 0; c < colMap.length; c++) {
+        if (colMap[c] >= 0) out[colMap[c]] = String(data[r][c] || '');
+      }
+      rows.push(out);
+    }
   }
 
-  var data = sheet.getDataRange().getValues();
-  var headers = [];
-  var rows = [];
-  if (data && data.length > 0) {
-    headers = data[0].map(function(cell) { return String(cell || ''); });
-    rows = data.slice(1).map(function(row) {
-      return row.map(function(cell) { return String(cell || ''); });
-    });
+  if (headers.length === 0) {
+    return respond({ error: '「お名前」列のあるシートが見つかりません。' }, callback);
   }
+
+  // 列数をそろえる（あとから増えた見出しの分を空文字で埋める）
+  rows = rows.map(function(row) {
+    var filled = [];
+    for (var i = 0; i < headers.length; i++) filled.push(row[i] || '');
+    return filled;
+  });
 
   var obj = { headers: headers, rows: rows };
   return respond(obj, callback);

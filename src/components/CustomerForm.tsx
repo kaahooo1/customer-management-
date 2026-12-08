@@ -11,6 +11,9 @@ interface CustomerFormProps {
 
 const empty: CustomerInput = {
   name: '',
+  staff: '',
+  address: '',
+  bookingSource: '',
   applicationType: '',
   diagnosisDate: '',
   birthDate: '',
@@ -38,6 +41,9 @@ export function CustomerForm({ initial, onSave, onClose }: CustomerFormProps) {
     if (initial) {
       setForm({
         name: initial.name,
+        staff: initial.staff,
+        address: initial.address,
+        bookingSource: initial.bookingSource,
         applicationType: initial.applicationType,
         diagnosisDate: initial.diagnosisDate,
         birthDate: initial.birthDate,
@@ -119,12 +125,24 @@ export function CustomerForm({ initial, onSave, onClose }: CustomerFormProps) {
               <input id="diagnosisDate" type="text" value={form.diagnosisDate} onChange={(e) => update('diagnosisDate', e.target.value)} placeholder="2025/3/1" />
             </div>
             <div className="field">
+              <label htmlFor="staff">担当</label>
+              <input id="staff" type="text" value={form.staff} onChange={(e) => update('staff', e.target.value)} placeholder="" />
+            </div>
+            <div className="field">
               <label htmlFor="birthDate">生年月日</label>
               <input id="birthDate" type="text" value={form.birthDate} onChange={(e) => update('birthDate', e.target.value)} placeholder="1990/01/01" />
             </div>
             <div className="field">
               <label htmlFor="occupation">ご職業</label>
               <input id="occupation" type="text" value={form.occupation} onChange={(e) => update('occupation', e.target.value)} placeholder="" />
+            </div>
+            <div className="field">
+              <label htmlFor="address">ご住所</label>
+              <input id="address" type="text" value={form.address} onChange={(e) => update('address', e.target.value)} placeholder="" />
+            </div>
+            <div className="field">
+              <label htmlFor="bookingSource">ご予約きっかけ</label>
+              <input id="bookingSource" type="text" value={form.bookingSource} onChange={(e) => update('bookingSource', e.target.value)} placeholder="" />
             </div>
             <div className="field">
               <label htmlFor="isMarried">ご結婚されていますか？</label>

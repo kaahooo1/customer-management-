@@ -1,6 +1,12 @@
 export interface Customer {
   id: string
   name: string
+  /** 担当 */
+  staff: string
+  /** ご住所 */
+  address: string
+  /** ご予約きっかけ */
+  bookingSource: string
   /** 申し込み項目 */
   applicationType: string
   /** 診断日 */

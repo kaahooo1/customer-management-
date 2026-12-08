@@ -22,6 +22,9 @@ const DEFAULT_FIELDS: Partial<Customer> = {
   paymentMethod: '',
   paymentCompleted: false,
   diagnosticianMemo: '',
+  staff: '',
+  address: '',
+  bookingSource: '',
 }
 
 export function normalizeCustomer(raw: Record<string, unknown>): Customer {
@@ -29,6 +32,9 @@ export function normalizeCustomer(raw: Record<string, unknown>): Customer {
   return {
     id: typeof c.id === 'string' ? c.id : '',
     name: typeof c.name === 'string' ? c.name : '',
+    staff: typeof c.staff === 'string' ? c.staff : '',
+    address: typeof c.address === 'string' ? c.address : '',
+    bookingSource: typeof c.bookingSource === 'string' ? c.bookingSource : '',
     applicationType: typeof c.applicationType === 'string' ? c.applicationType : (DEFAULT_FIELDS.applicationType ?? ''),
     diagnosisDate: cleanDiagnosisDateText(
       typeof c.diagnosisDate === 'string' ? c.diagnosisDate : (DEFAULT_FIELDS.diagnosisDate ?? '')

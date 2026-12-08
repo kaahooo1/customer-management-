@@ -26,6 +26,9 @@ function getCol(db: Firestore) {
 function toRecord(c: Customer): Record<string, unknown> {
   return {
     name: c.name,
+    staff: c.staff,
+    address: c.address,
+    bookingSource: c.bookingSource,
     applicationType: c.applicationType,
     diagnosisDate: c.diagnosisDate,
     birthDate: c.birthDate,

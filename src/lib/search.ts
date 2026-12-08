@@ -45,6 +45,9 @@ export function searchableText(c: Customer): string {
     [
       c.name,
       c.applicationType,
+      c.staff,
+      c.address,
+      c.bookingSource,
       c.diagnosisDate,
       c.occupation,
       c.reasonForDiagnosis,

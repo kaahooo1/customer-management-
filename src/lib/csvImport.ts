@@ -43,6 +43,9 @@ export function parseCSV(csvText: string): { headers: string[]; rows: string[][]
 /** 顧客フィールド名に対応しうるCSV列名の候補（Googleフォームの質問文など） */
 const COLUMN_MAP: Record<string, string[]> = {
   name: ['お名前', '名前', '氏名', 'name', 'Name'],
+  staff: ['担当'],
+  address: ['ご住所', '住所'],
+  bookingSource: ['ご予約きっかけ', '予約きっかけ', 'きっかけ'],
   applicationType: ['申し込み項目', '申込項目', '項目'],
   diagnosisDate: ['診断日'],
   birthDate: ['生年月日', '誕生日', '生年月'],
@@ -78,6 +81,16 @@ function normalizeImageUrl(value: string): string {
   return trimmed
 }
 
+/**
+ * スプレッドシートに列が存在する顧客フィールドの一覧。
+ * 同期時はこれ以外のフィールド（振込済み・診断士メモ・追加写真など、システム側だけで入力する項目）を上書きしない。
+ */
+export function getMappedFields(headers: string[]): (keyof ImportRow)[] {
+  return (Object.keys(COLUMN_MAP) as (keyof typeof COLUMN_MAP)[]).filter(
+    (f) => findColumnIndex(headers, f) !== -1
+  ) as (keyof ImportRow)[]
+}
+
 function findColumnIndex(headers: string[], field: keyof typeof COLUMN_MAP): number {
   const candidates = COLUMN_MAP[field]
   for (const c of candidates) {
@@ -92,6 +105,9 @@ function findColumnIndex(headers: string[], field: keyof typeof COLUMN_MAP): num
 
 export interface ImportRow {
   name: string
+  staff: string
+  address: string
+  bookingSource: string
   applicationType: string
   diagnosisDate: string
   birthDate: string
@@ -125,6 +141,9 @@ export function mapCSVToImportRows(headers: string[], rows: string[][]): ImportR
     }
     result.push({
       name: get('name'),
+      staff: get('staff'),
+      address: get('address'),
+      bookingSource: get('bookingSource'),
       applicationType: get('applicationType'),
       diagnosisDate: cleanDiagnosisDateText(get('diagnosisDate')),
       birthDate: normalizeBirthDateWestern(get('birthDate')),

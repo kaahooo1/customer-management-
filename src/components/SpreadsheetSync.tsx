@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
-import { createCustomer, updateCustomer, findCustomerByNameAndDate } from '../lib/storageAdapter'
-import { mapCSVToImportRows, type ImportRow } from '../lib/csvImport'
+import { mapCSVToImportRows, getMappedFields } from '../lib/csvImport'
+import { syncImportRows, type SyncResult } from '../lib/syncCustomers'
 import './SpreadsheetSync.css'
 
 const SYNC_URL_KEY = 'customer-management-sync-url'
@@ -100,7 +100,8 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
   const [useProxy, setUseProxyState] = useState(getUseProxy())
   const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<{ added: number; updated: number } | null>(null)
+  const [result, setResult] = useState<SyncResult | null>(null)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
 
   const setUseProxy = useCallback((v: boolean) => {
     setUseProxyState(v)
@@ -122,31 +123,22 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
         return
       }
       const mapped = mapCSVToImportRows(headers, rows)
-      const withName = mapped.filter((r) => r.name.trim() !== '')
-      let added = 0
-      let updated = 0
+      let syncResult: SyncResult
       try {
-        for (const row of withName) {
-          const existing = await findCustomerByNameAndDate(row.name, row.diagnosisDate)
-          const input: ImportRow = { ...row, paymentCompleted: existing?.paymentCompleted ?? false }
-          if (existing) {
-            await updateCustomer(existing.id, input)
-            updated++
-          } else {
-            await createCustomer(input)
-            added++
-          }
-        }
+        setProgress(null)
+        syncResult = await syncImportRows(mapped, getMappedFields(headers), (done, total) =>
+          setProgress({ done, total })
+        )
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
         setError(
-          `Firestore への保存でエラーになりました: ${msg}。Firebase のルール・ネットワーク・件数（一度に多すぎる場合は CSV 取り込みで分割）を確認してください。`
+          `保存中にエラーになりました: ${msg}。途中までは反映されています。もう一度「今すぐ同期」を押すと、続きから反映されます（同じ行が重複することはありません）。`
         )
         setSyncing(false)
         return
       }
       setStoredSyncUrl(syncUrl.trim())
-      setResult({ added, updated })
+      setResult(syncResult)
       onSynced()
       setSyncing(false)
     },
@@ -296,7 +288,7 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
           {error && <p className="sync-error">{error}</p>}
           {result && (
             <p className="sync-result">
-              <strong>{result.added + result.updated} 件</strong>を反映しました（新規 {result.added} 件、更新 {result.updated} 件）
+              <strong>{result.added + result.updated} 件</strong>を反映しました（新規 {result.added} 件、更新 {result.updated} 件、変更なし {result.unchanged} 件）
             </p>
           )}
           <div className="field">
@@ -349,7 +341,7 @@ export function SpreadsheetSync({ onClose, onSynced }: SpreadsheetSyncProps) {
               onClick={handleSync}
               disabled={syncing}
             >
-              {syncing ? '同期中…' : '今すぐ同期'}
+              {syncing ? (progress ? `同期中… ${progress.done} / ${progress.total} 件` : '同期中…') : '今すぐ同期'}
             </button>
           </div>
           <details className="sync-setup">

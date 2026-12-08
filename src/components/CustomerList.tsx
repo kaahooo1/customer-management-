@@ -47,6 +47,7 @@ export function CustomerList({ customers, totalCount, visits, onSearchName, onEd
               <th>お名前</th>
               <th>診断日</th>
               <th>申し込み項目</th>
+              <th>担当</th>
               <th>生年月日</th>
               <th>ご職業</th>
               <th>ご結婚</th>
@@ -82,6 +83,7 @@ export function CustomerList({ customers, totalCount, visits, onSearchName, onEd
                 </td>
                 <td className="cell-date">{c.diagnosisDate || '—'}</td>
                 <td className="cell-clip">{c.applicationType || '—'}</td>
+                <td>{c.staff || '—'}</td>
                 <td>{c.birthDate || '—'}</td>
                 <td>{c.occupation || '—'}</td>
                 <td>{c.isMarried || '—'}</td>
