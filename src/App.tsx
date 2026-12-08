@@ -14,21 +14,8 @@ import { ImportCSV } from './components/ImportCSV'
 import { SpreadsheetSync } from './components/SpreadsheetSync'
 import { MonthlyView } from './components/MonthlyView'
 import { getMissingFirebaseEnvKeys } from './lib/firebase'
+import { normalizeForSearch, searchableText, sortByDiagnosisDateDesc, computeVisits } from './lib/search'
 import './App.css'
-
-function searchableText(c: Customer): string {
-  return [
-    c.name,
-    c.applicationType,
-    c.diagnosisDate,
-    c.occupation,
-    c.reasonForDiagnosis,
-    c.desiredImage,
-    c.paymentMethod,
-    c.diagnosticianMemo,
-    c.memo,
-  ].join(' ').toLowerCase()
-}
 
 const refreshCustomers = (setCustomers: (c: Customer[]) => void) => {
   loadCustomers().then(setCustomers)
@@ -70,10 +57,12 @@ export default function App() {
       .finally(() => setLoading(false))
   }, [])
 
+  const visits = useMemo(() => computeVisits(customers), [customers])
+
   const filtered = useMemo(() => {
-    if (!search.trim()) return customers
-    const q = search.trim().toLowerCase()
-    return customers.filter((c) => searchableText(c).includes(q))
+    const q = normalizeForSearch(search)
+    const hit = q ? customers.filter((c) => searchableText(c).includes(q)) : customers
+    return sortByDiagnosisDateDesc(hit)
   }, [customers, search])
 
   const handleSave = useCallback(
@@ -137,7 +126,7 @@ export default function App() {
           <input
             type="search"
             className="search"
-            placeholder="お名前・申し込み項目・診断日・支払い方法などで検索..."
+            placeholder="お名前・診断日（例: 2024/03）などで検索..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -209,6 +198,9 @@ export default function App() {
         ) : viewMode === 'list' ? (
           <CustomerList
             customers={filtered}
+            totalCount={customers.length}
+            visits={visits}
+            onSearchName={setSearch}
             onEdit={handleEdit}
             onDelete={handleDelete}
             onAdd={() => setShowForm(true)}

@@ -1,14 +1,28 @@
 import type { Customer } from '../types/customer'
+import type { VisitInfo } from '../lib/search'
 import './CustomerList.css'
 
 interface CustomerListProps {
   customers: Customer[]
+  /** 検索前の全件数 */
+  totalCount: number
+  visits: Map<string, VisitInfo>
+  /** 名前で絞り込む（来店回数バッジから） */
+  onSearchName: (name: string) => void
   onEdit: (c: Customer) => void
   onDelete: (id: string) => void
   onAdd: () => void
 }
 
-export function CustomerList({ customers, onEdit, onDelete, onAdd }: CustomerListProps) {
+export function CustomerList({ customers, totalCount, visits, onSearchName, onEdit, onDelete, onAdd }: CustomerListProps) {
+  if (customers.length === 0 && totalCount > 0) {
+    return (
+      <div className="empty-state">
+        <p>検索に一致するお客様が見つかりませんでした。</p>
+      </div>
+    )
+  }
+
   if (customers.length === 0) {
     return (
       <div className="empty-state">
@@ -22,14 +36,17 @@ export function CustomerList({ customers, onEdit, onDelete, onAdd }: CustomerLis
 
   return (
     <div className="customer-list-wrap">
-      <p className="list-count">{customers.length} 件</p>
+      <p className="list-count">
+        {customers.length === totalCount ? `${totalCount} 件` : `${customers.length} 件 / 全 ${totalCount} 件`}
+        （診断日の新しい順）
+      </p>
       <div className="table-wrap">
         <table className="customer-table">
           <thead>
             <tr>
               <th>お名前</th>
-              <th>申し込み項目</th>
               <th>診断日</th>
+              <th>申し込み項目</th>
               <th>生年月日</th>
               <th>ご職業</th>
               <th>ご結婚</th>
@@ -46,11 +63,25 @@ export function CustomerList({ customers, onEdit, onDelete, onAdd }: CustomerLis
             </tr>
           </thead>
           <tbody>
-            {customers.map((c) => (
+            {customers.map((c) => {
+              const visit = visits.get(c.id)
+              return (
               <tr key={c.id}>
-                <td className="cell-name">{c.name || '—'}</td>
+                <td className="cell-name">
+                  {c.name || '—'}
+                  {visit && visit.total > 1 && (
+                    <button
+                      type="button"
+                      className="visit-badge"
+                      title={`診断日: ${visit.dates.join('、')}\nクリックでこのお客様の履歴だけ表示`}
+                      onClick={() => onSearchName(c.name.replace(/[（(].*?[）)]/g, ''))}
+                    >
+                      {visit.nth}回目 / 全{visit.total}回
+                    </button>
+                  )}
+                </td>
+                <td className="cell-date">{c.diagnosisDate || '—'}</td>
                 <td className="cell-clip">{c.applicationType || '—'}</td>
-                <td>{c.diagnosisDate || '—'}</td>
                 <td>{c.birthDate || '—'}</td>
                 <td>{c.occupation || '—'}</td>
                 <td>{c.isMarried || '—'}</td>
@@ -87,7 +118,8 @@ export function CustomerList({ customers, onEdit, onDelete, onAdd }: CustomerLis
                   </button>
                 </td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>

@@ -172,3 +172,26 @@
   background: var(--danger);
   color: #fff;
 }
+
+.cell-date {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.visit-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border: none;
+  border-radius: 999px;
+  background: #fde7ef;
+  color: #b0305c;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.visit-badge:hover {
+  background: #fbd0e0;
+}
