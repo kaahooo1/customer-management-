@@ -68,7 +68,7 @@ export async function loadCustomersFirestore(): Promise<Customer[]> {
 /** 顧客一覧をリアルタイム購読（他端末の同期・編集も自動反映） */
 export function subscribeCustomersFirestore(
   onUpdate: (customers: Customer[]) => void,
-  onError?: (message: string) => void
+  onError?: (message: string, code?: string) => void
 ): () => void {
   const db = getFirestoreDb()
   if (!db) {
@@ -98,7 +98,7 @@ export function subscribeCustomersFirestore(
         code === 'permission-denied'
           ? 'Firestore のセキュリティルールで read が拒否されています。Firebase コンソールで rules を公開（例: match /customers/{id} { allow read, write: if true; }）してください。'
           : ''
-      onError?.([err.message, hint].filter(Boolean).join(' '))
+      onError?.([err.message, hint].filter(Boolean).join(' '), code)
     }
   )
 }

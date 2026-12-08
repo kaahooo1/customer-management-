@@ -1,0 +1,49 @@
+.login-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 2rem 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.login-card .title {
+  margin: 0 0 1rem;
+}
+
+.login-desc {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+  line-height: 1.7;
+  font-size: 0.95rem;
+}
+
+.login-denied {
+  margin: 0 0 0.75rem;
+  line-height: 1.7;
+  word-break: break-all;
+}
+
+.login-error {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  background: #fde8e8;
+  color: var(--danger);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.login-btn {
+  width: 100%;
+  padding: 0.8rem;
+}

@@ -1,5 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import { getFirestore } from 'firebase/firestore'
+import { getAuth, type Auth } from 'firebase/auth'
+import type { FirebaseApp } from 'firebase/app'
 
 const REQUIRED_ENV_KEYS = [
   'VITE_FIREBASE_API_KEY',
@@ -46,6 +48,8 @@ export function isFirebaseConfigured(): boolean {
 }
 
 let firestoreInstance: ReturnType<typeof getFirestore> | null = null
+let appInstance: FirebaseApp | null = null
+let authInstance: Auth | null = null
 let firebaseInitError: string | null = null
 
 /** 設定はあるが initializeApp / getFirestore が失敗したときのメッセージ */
@@ -58,7 +62,8 @@ export function getFirestoreDb(): ReturnType<typeof getFirestore> | null {
   if (firebaseInitError) return null
   if (!firestoreInstance) {
     try {
-      const app = initializeApp(config)
+      const app = getFirebaseApp()
+      if (!app) return null
       firestoreInstance = getFirestore(app)
     } catch (e) {
       firebaseInitError = e instanceof Error ? e.message : String(e)
@@ -67,4 +72,33 @@ export function getFirestoreDb(): ReturnType<typeof getFirestore> | null {
     }
   }
   return firestoreInstance
+}
+
+function getFirebaseApp(): FirebaseApp | null {
+  if (!isFirebaseConfigured()) return null
+  if (!appInstance) {
+    try {
+      appInstance = initializeApp({
+        apiKey: config.apiKey,
+        authDomain: config.authDomain,
+        projectId: config.projectId,
+        storageBucket: config.storageBucket,
+        messagingSenderId: config.messagingSenderId,
+        appId: config.appId,
+      })
+    } catch (e) {
+      firebaseInitError = e instanceof Error ? e.message : String(e)
+      console.error('Firebase 初期化エラー:', e)
+      return null
+    }
+  }
+  return appInstance
+}
+
+export function getFirebaseAuth(): Auth | null {
+  if (authInstance) return authInstance
+  const app = getFirebaseApp()
+  if (!app) return null
+  authInstance = getAuth(app)
+  return authInstance
 }

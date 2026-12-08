@@ -86,8 +86,15 @@
 .header-actions {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.75rem;
+}
+
+.header-actions .btn,
+.view-toggle-btn {
+  white-space: nowrap;
 }
 
 .view-toggle {
@@ -173,4 +180,81 @@
 
 .btn-warning:hover {
   background: #ffe9ad;
+}
+
+.user-menu {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.user-email {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.btn-link {
+  border: none;
+  background: none;
+  padding: 0.25rem;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.banner-auto-sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.75rem 1.5rem 0;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  background: #eef3ec;
+  color: var(--primary);
+}
+
+.banner-auto-sync.is-error {
+  background: #fde8e8;
+  color: var(--danger);
+}
+
+/* スマホ */
+@media (max-width: 700px) {
+  .header {
+    padding: 0.75rem 1rem;
+  }
+
+  .header-actions {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+
+  .header-actions .search {
+    flex: 1 1 100%;
+    min-width: 0;
+    font-size: 16px; /* iPhone で入力時に拡大されないように */
+  }
+
+  .header-actions .btn {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.85rem;
+  }
+
+  .user-menu {
+    width: 100%;
+  }
+
+  .banner-auto-sync {
+    margin: 0.75rem 1rem 0;
+  }
 }

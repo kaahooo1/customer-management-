@@ -204,3 +204,78 @@
 .visit-badge:hover {
   background: #fbd0e0;
 }
+
+/* スマホ用カード（PCでは非表示） */
+.customer-cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 700px) {
+  .table-wrap {
+    display: none;
+  }
+
+  .customer-cards {
+    display: block;
+  }
+
+  .customer-card {
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .customer-card-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .customer-card-name {
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+
+  .customer-card-head .visit-badge {
+    margin-left: 0;
+  }
+
+  .customer-card-body {
+    display: grid;
+    grid-template-columns: 5.5em 1fr;
+    gap: 0.2rem 0.5rem;
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+  }
+
+  .customer-card-body dt {
+    color: var(--text-muted);
+  }
+
+  .customer-card-body dd {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .customer-card-memo {
+    white-space: pre-wrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .customer-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .list-toolbar {
+    padding: 0.6rem 1rem;
+  }
+}

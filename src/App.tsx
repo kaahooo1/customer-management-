@@ -15,6 +15,10 @@ import { SpreadsheetSync } from './components/SpreadsheetSync'
 import { MonthlyView } from './components/MonthlyView'
 import { DedupeDialog } from './components/DedupeDialog'
 import { findDuplicates } from './lib/dedupe'
+import { LoginScreen } from './components/LoginScreen'
+import { StaffManager } from './components/StaffManager'
+import { watchAuth, signOut, type User } from './lib/auth'
+import { autoSyncIfDue } from './lib/runSync'
 import { getMissingFirebaseEnvKeys } from './lib/firebase'
 import { normalizeForSearch, searchableText, sortByDiagnosisDate, computeVisits, type SortOrder } from './lib/search'
 import './App.css'
@@ -43,8 +47,24 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'list' | 'month'>('list')
 
   const isCloud = useFirestore()
+  // クラウド利用時は Google ログインが必要（undefined = 確認中）
+  const [user, setUser] = useState<User | null | undefined>(isCloud ? undefined : null)
+  const [deniedEmail, setDeniedEmail] = useState<string | null>(null)
+  const [showStaff, setShowStaff] = useState(false)
+  const [autoSync, setAutoSync] = useState<{ state: 'running' | 'done' | 'error'; message: string } | null>(null)
 
   useEffect(() => {
+    if (!isCloud) return
+    return watchAuth((u) => {
+      setUser(u)
+      setDeniedEmail(null)
+    })
+  }, [isCloud])
+
+  const canUseData = !isCloud || !!user
+
+  useEffect(() => {
+    if (!canUseData) return
     if (isCloud) {
       setLoading(true)
       setCloudSubscribeError(null)
@@ -54,8 +74,12 @@ export default function App() {
           setLoading(false)
           setCloudSubscribeError(null)
         },
-        (message) => {
-          setCloudSubscribeError(message)
+        (message, code) => {
+          if (code === 'permission-denied' && user?.email) {
+            setDeniedEmail(user.email)
+          } else {
+            setCloudSubscribeError(message)
+          }
           setLoading(false)
         }
       )
@@ -65,7 +89,37 @@ export default function App() {
     loadCustomers()
       .then(setCustomers)
       .finally(() => setLoading(false))
-  }, [])
+  }, [canUseData, user])
+
+  // 起動時（ログイン後）に、スプレッドシートと自動で同期する
+  useEffect(() => {
+    if (!canUseData || loading || deniedEmail) return
+    let cancelled = false
+    setAutoSync(null)
+    autoSyncIfDue((done, total) => {
+      if (!cancelled) setAutoSync({ state: 'running', message: `スプレッドシートと同期中… ${done} / ${total} 件` })
+    })
+      .then((r) => {
+        if (cancelled || !r) return
+        refreshCustomers(setCustomers)
+        setAutoSync({
+          state: 'done',
+          message:
+            r.added + r.updated > 0
+              ? `スプレッドシートと同期しました（新規 ${r.added} 件、更新 ${r.updated} 件）`
+              : 'スプレッドシートと同期しました（変更なし）',
+        })
+        window.setTimeout(() => !cancelled && setAutoSync(null), 6000)
+      })
+      .catch((e) => {
+        if (cancelled) return
+        setAutoSync({ state: 'error', message: `自動同期できませんでした: ${e instanceof Error ? e.message : String(e)}` })
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUseData, loading, deniedEmail])
 
   const visits = useMemo(() => computeVisits(customers), [customers])
   const duplicates = useMemo(() => findDuplicates(customers), [customers])
@@ -113,6 +167,13 @@ export default function App() {
     setShowForm(false)
     setEditing(null)
   }, [])
+
+  if (isCloud && user === undefined) {
+    return <p className="loading">読み込み中...</p>
+  }
+  if (isCloud && (!user || deniedEmail)) {
+    return <LoginScreen deniedEmail={deniedEmail ?? undefined} />
+  }
 
   return (
     <div className="app">
@@ -186,8 +247,32 @@ export default function App() {
           >
             新規登録
           </button>
+          {isCloud && user && (
+            <div className="user-menu">
+              <button type="button" className="btn btn-secondary" onClick={() => setShowStaff(true)}>
+                スタッフ管理
+              </button>
+              <span className="user-email" title={user.email ?? ''}>
+                {user.displayName || user.email}
+              </span>
+              <button type="button" className="btn-link" onClick={() => void signOut()}>
+                ログアウト
+              </button>
+            </div>
+          )}
         </div>
       </header>
+
+      {autoSync && (
+        <div className={`banner-auto-sync is-${autoSync.state}`} role="status">
+          <span>{autoSync.message}</span>
+          {autoSync.state !== 'running' && (
+            <button type="button" className="btn-link" onClick={() => setAutoSync(null)}>
+              閉じる
+            </button>
+          )}
+        </div>
+      )}
 
       {cloudSubscribeError && (
         <div className="banner-cloud-error" role="alert">
@@ -249,6 +334,10 @@ export default function App() {
           onClose={() => setShowDedupe(false)}
           onDone={() => refreshCustomers(setCustomers)}
         />
+      )}
+
+      {showStaff && user && (
+        <StaffManager currentEmail={user.email ?? ''} onClose={() => setShowStaff(false)} />
       )}
 
       {showSync && (

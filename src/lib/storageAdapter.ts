@@ -30,7 +30,7 @@ export async function loadCustomers(): Promise<Customer[]> {
 /** クラウド（Firestore）利用時のみ有効。他端末の変更をリアルタイムで反映する */
 export function subscribeCustomers(
   onUpdate: (customers: Customer[]) => void,
-  onError?: (message: string) => void
+  onError?: (message: string, code?: string) => void
 ): () => void {
   if (useFirestore()) return subscribeCustomersFirestore(onUpdate, onError)
   return () => {}

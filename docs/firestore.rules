@@ -1,14 +1,43 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 顧客管理システム: 誰でも読み書き可能（URLを知っている人だけがアクセスする前提）
-    // 本番では必要に応じて認証や制限を追加してください
+    // 顧客管理システム: Google でログインし、許可されたスタッフだけが読み書きできる
     //
-    // 「ロックモード」で allow read, write: if false; だけだとクライアントはすべて拒否されます。
-    // 下の customers ルールを追加したら「公開」まで行うこと。迷う場合はワイルドカードの
-    // deny ブロックごと消して、このファイルの内容だけに差し替えても構いません。
+    // ★ 貼り付ける前に、下の OWNER_EMAIL を「最初の管理者（オーナー）」の Gmail アドレスに書き換えてください。
+    //    例: return signedIn() && email() == 'yourname@gmail.com';
+    //    （アドレスは小文字で。オーナーは「スタッフ管理」に登録しなくても常にログインでき、スタッフを追加できます）
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function isOwner() {
+      return signedIn() && email() == 'OWNER_EMAIL';
+    }
+    function staffDoc() {
+      return /databases/$(database)/documents/allowedUsers/$(email());
+    }
+    function isStaff() {
+      return isOwner() || (signedIn() && exists(staffDoc()));
+    }
+    function isAdmin() {
+      return isOwner() || (isStaff() && get(staffDoc()).data.role == 'admin');
+    }
+
+    // 顧客データ
     match /customers/{customerId} {
-      allow read, write: if true;
+      allow read, write: if isStaff();
+    }
+    // 同期の設定（同期用URLなど）
+    match /settings/{settingId} {
+      allow read, write: if isStaff();
+    }
+    // ログインを許可するスタッフの一覧（追加・削除は管理者だけ）
+    match /allowedUsers/{userEmail} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
     }
   }
 }

@@ -59,6 +59,55 @@ export function CustomerList({ customers, totalCount, sortOrder, onChangeSortOrd
           </button>
         </div>
       </div>
+      {/* スマホ用：1人1枚のカード */}
+      <ul className="customer-cards">
+        {customers.map((c) => {
+          const visit = visits.get(c.id)
+          return (
+            <li key={c.id} className="customer-card">
+              <div className="customer-card-head">
+                <span className="customer-card-name">{c.name || '—'}</span>
+                {visit && visit.total > 1 && (
+                  <button
+                    type="button"
+                    className="visit-badge"
+                    onClick={() => onSearchName(c.name.replace(/[（(].*?[）)]/g, ''))}
+                  >
+                    {visit.nth}回目 / 全{visit.total}回
+                  </button>
+                )}
+              </div>
+              <dl className="customer-card-body">
+                <dt>診断日</dt>
+                <dd className="cell-date">{c.diagnosisDate || '—'}</dd>
+                <dt>申し込み</dt>
+                <dd>{c.applicationType || '—'}</dd>
+                {c.staff && (
+                  <>
+                    <dt>担当</dt>
+                    <dd>{c.staff}</dd>
+                  </>
+                )}
+                {c.diagnosticianMemo && (
+                  <>
+                    <dt>診断士メモ</dt>
+                    <dd className="customer-card-memo">{c.diagnosticianMemo}</dd>
+                  </>
+                )}
+              </dl>
+              <div className="customer-card-actions">
+                <span className={c.paymentCompleted ? 'badge badge-done' : 'badge badge-pending'}>
+                  振込 {c.paymentCompleted ? '済' : '未'}
+                </span>
+                <button type="button" className="btn btn-sm btn-edit" onClick={() => onEdit(c)}>
+                  詳細・編集
+                </button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+
       <div className="table-wrap">
         <table className="customer-table">
           <thead>
