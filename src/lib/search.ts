@@ -81,6 +81,24 @@ export function sortByDiagnosisDateDesc(list: Customer[]): Customer[] {
   return [...list].sort((a, b) => time(b) - time(a))
 }
 
+export type SortOrder = 'asc' | 'desc'
+
+/**
+ * 診断日順に並べる（フォームに入力した順番とは関係なく、診断日の日付で並べる）。
+ * 診断日が空・読めないものは常に最後。同じ診断日どうしは登録の古い順。
+ */
+export function sortByDiagnosisDate(list: Customer[], order: SortOrder): Customer[] {
+  const dir = order === 'asc' ? 1 : -1
+  return [...list].sort((a, b) => {
+    const ta = parseDiagnosisDate(a.diagnosisDate)?.getTime()
+    const tb = parseDiagnosisDate(b.diagnosisDate)?.getTime()
+    if (ta === undefined && tb === undefined) return (a.createdAt || '').localeCompare(b.createdAt || '')
+    if (ta === undefined) return 1
+    if (tb === undefined) return -1
+    return (ta - tb) * dir || (a.createdAt || '').localeCompare(b.createdAt || '')
+  })
+}
+
 export interface VisitInfo {
   /** 何回目の診断か（診断日の古い順） */
   nth: number

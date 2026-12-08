@@ -1,11 +1,13 @@
 import type { Customer } from '../types/customer'
-import type { VisitInfo } from '../lib/search'
+import type { VisitInfo, SortOrder } from '../lib/search'
 import './CustomerList.css'
 
 interface CustomerListProps {
   customers: Customer[]
   /** 検索前の全件数 */
   totalCount: number
+  sortOrder: SortOrder
+  onChangeSortOrder: (order: SortOrder) => void
   visits: Map<string, VisitInfo>
   /** 名前で絞り込む（来店回数バッジから） */
   onSearchName: (name: string) => void
@@ -14,7 +16,7 @@ interface CustomerListProps {
   onAdd: () => void
 }
 
-export function CustomerList({ customers, totalCount, visits, onSearchName, onEdit, onDelete, onAdd }: CustomerListProps) {
+export function CustomerList({ customers, totalCount, sortOrder, onChangeSortOrder, visits, onSearchName, onEdit, onDelete, onAdd }: CustomerListProps) {
   if (customers.length === 0 && totalCount > 0) {
     return (
       <div className="empty-state">
@@ -36,10 +38,27 @@ export function CustomerList({ customers, totalCount, visits, onSearchName, onEd
 
   return (
     <div className="customer-list-wrap">
-      <p className="list-count">
-        {customers.length === totalCount ? `${totalCount} 件` : `${customers.length} 件 / 全 ${totalCount} 件`}
-        （診断日の新しい順）
-      </p>
+      <div className="list-toolbar">
+        <p className="list-count">
+          {customers.length === totalCount ? `${totalCount} 件` : `${customers.length} 件 / 全 ${totalCount} 件`}
+        </p>
+        <div className="view-toggle" role="group" aria-label="並び順">
+          <button
+            type="button"
+            className={`view-toggle-btn ${sortOrder === 'asc' ? 'is-active' : ''}`}
+            onClick={() => onChangeSortOrder('asc')}
+          >
+            診断日の古い順
+          </button>
+          <button
+            type="button"
+            className={`view-toggle-btn ${sortOrder === 'desc' ? 'is-active' : ''}`}
+            onClick={() => onChangeSortOrder('desc')}
+          >
+            新しい順
+          </button>
+        </div>
+      </div>
       <div className="table-wrap">
         <table className="customer-table">
           <thead>

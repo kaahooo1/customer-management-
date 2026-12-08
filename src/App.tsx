@@ -16,7 +16,7 @@ import { MonthlyView } from './components/MonthlyView'
 import { DedupeDialog } from './components/DedupeDialog'
 import { findDuplicates } from './lib/dedupe'
 import { getMissingFirebaseEnvKeys } from './lib/firebase'
-import { normalizeForSearch, searchableText, sortByDiagnosisDateDesc, computeVisits } from './lib/search'
+import { normalizeForSearch, searchableText, sortByDiagnosisDate, computeVisits, type SortOrder } from './lib/search'
 import './App.css'
 
 const refreshCustomers = (setCustomers: (c: Customer[]) => void) => {
@@ -33,6 +33,13 @@ export default function App() {
   const [showImport, setShowImport] = useState(false)
   const [showSync, setShowSync] = useState(false)
   const [showDedupe, setShowDedupe] = useState(false)
+  const [sortOrder, setSortOrder] = useState<SortOrder>(
+    () => (localStorage.getItem('customer-management-sort-order') === 'desc' ? 'desc' : 'asc')
+  )
+  const changeSortOrder = useCallback((order: SortOrder) => {
+    setSortOrder(order)
+    localStorage.setItem('customer-management-sort-order', order)
+  }, [])
   const [viewMode, setViewMode] = useState<'list' | 'month'>('list')
 
   const isCloud = useFirestore()
@@ -66,8 +73,8 @@ export default function App() {
   const filtered = useMemo(() => {
     const q = normalizeForSearch(search)
     const hit = q ? customers.filter((c) => searchableText(c).includes(q)) : customers
-    return sortByDiagnosisDateDesc(hit)
-  }, [customers, search])
+    return sortByDiagnosisDate(hit, sortOrder)
+  }, [customers, search, sortOrder])
 
   const handleSave = useCallback(
     async (data: CustomerInput) => {
@@ -208,6 +215,8 @@ export default function App() {
           <CustomerList
             customers={filtered}
             totalCount={customers.length}
+            sortOrder={sortOrder}
+            onChangeSortOrder={changeSortOrder}
             visits={visits}
             onSearchName={setSearch}
             onEdit={handleEdit}

@@ -18,13 +18,21 @@
   overflow: hidden;
 }
 
-.list-count {
-  margin: 0;
-  padding: 1rem 1.25rem;
-  font-size: 0.95rem;
-  color: var(--text-muted);
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1.25rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+}
+
+.list-count {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text-muted);
 }
 
 .table-wrap {
@@ -83,6 +91,7 @@
 
 .cell-name {
   font-weight: 500;
+  min-width: 7em;
 }
 
 .cell-clip {
