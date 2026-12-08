@@ -1,17 +1,13 @@
 import type { Customer } from '../types/customer'
 import type { ImportRow } from './csvImport'
 import { loadCustomers, createCustomer, updateCustomer } from './storageAdapter'
-import { normalizeForSearch, parseDiagnosisDate } from './search'
+import { normalizeForSearch, diagnosisDateKey } from './search'
 import { cleanDiagnosisDateText } from './diagnosisDateText'
 import { normalizeBirthDateWestern } from './birthDateText'
 
 /** 「お名前＋診断日」で同じ行かを判定するキー（空白・日付の書式ゆれを無視） */
-function matchKey(name: string, diagnosisDate: string): string {
-  const d = parseDiagnosisDate(diagnosisDate)
-  const dateKey = d
-    ? `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
-    : normalizeForSearch(diagnosisDate)
-  return `${normalizeForSearch(name)}|${dateKey}`
+export function matchKey(name: string, diagnosisDate: string): string {
+  return `${normalizeForSearch(name)}|${diagnosisDateKey(diagnosisDate)}`
 }
 
 /** 保存時と同じ整形をしてから比較する */

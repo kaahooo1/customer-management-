@@ -26,6 +26,8 @@ export function nameKey(name: string): string {
   return normalizeForSearch(withoutReading)
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
 /** 診断日文字列を Date に変換（2025/3/1, 2025-03-01, 2025年3月1日 など） */
 export function parseDiagnosisDate(value: string): Date | null {
   const raw = (value ?? '').trim()
@@ -34,10 +36,22 @@ export function parseDiagnosisDate(value: string): Date | null {
   if (/[年月日]/.test(normalized)) {
     normalized = normalized.replace(/年/g, '/').replace(/月/g, '/').replace(/日/g, '')
   }
+  // 旧バージョンの同期で入った「Sat Mar 02 2024 00:00:00 GMT+0900」形式（タイムゾーンに左右されないよう文字列から読む）
+  const en = normalized.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})\s+(\d{4})/i)
+  if (en) {
+    const month = MONTHS.indexOf(en[1].slice(0, 3).toLowerCase())
+    return new Date(Number(en[3]), month, Number(en[2]))
+  }
   const m = normalized.match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/)
   if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
   const d = new Date(normalized)
   return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** 診断日の比較用キー（書式の違いを無視） */
+export function diagnosisDateKey(value: string): string {
+  const d = parseDiagnosisDate(value)
+  return d ? `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` : normalizeForSearch(value)
 }
 
 export function searchableText(c: Customer): string {
@@ -88,9 +102,20 @@ export function computeVisits(customers: Customer[]): Map<string, VisitInfo> {
   }
   const result = new Map<string, VisitInfo>()
   for (const group of groups.values()) {
+    // 同じ診断日のデータ（重複）は1回として数える
     const sorted = sortByDiagnosisDateDesc(group).reverse()
-    const dates = sorted.map((c) => c.diagnosisDate || '日付なし')
-    sorted.forEach((c, i) => result.set(c.id, { nth: i + 1, total: sorted.length, dates }))
+    const keys: string[] = []
+    const dates: string[] = []
+    for (const c of sorted) {
+      const k = diagnosisDateKey(c.diagnosisDate)
+      if (!keys.includes(k)) {
+        keys.push(k)
+        dates.push(c.diagnosisDate || '日付なし')
+      }
+    }
+    for (const c of sorted) {
+      result.set(c.id, { nth: keys.indexOf(diagnosisDateKey(c.diagnosisDate)) + 1, total: keys.length, dates })
+    }
   }
   return result
 }

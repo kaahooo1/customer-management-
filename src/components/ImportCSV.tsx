@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
-import { parseCSV, mapCSVToImportRows, readFileAsText, type ImportRow } from '../lib/csvImport'
-import { createCustomer } from '../lib/storageAdapter'
+import { parseCSV, mapCSVToImportRows, readFileAsText, getMappedFields, type ImportRow } from '../lib/csvImport'
+import { syncImportRows } from '../lib/syncCustomers'
 import './ImportCSV.css'
 
 interface ImportCSVProps {
@@ -13,6 +13,7 @@ export function ImportCSV({ onClose, onImported }: ImportCSVProps) {
   const [rows, setRows] = useState<ImportRow[]>([])
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [headers, setHeaders] = useState<string[]>([])
 
   const handleFile = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -36,6 +37,7 @@ export function ImportCSV({ onClose, onImported }: ImportCSVProps) {
         setError('「お名前」に相当する列が見つからないか、名前が入力された行がありません。列の見出しに「お名前」「名前」などを含めてください。')
         return
       }
+      setHeaders(headers)
       setRows(withName)
       setStep('preview')
     } catch (err) {
@@ -46,15 +48,17 @@ export function ImportCSV({ onClose, onImported }: ImportCSVProps) {
   const handleImport = useCallback(async () => {
     setImporting(true)
     try {
-      for (const row of rows) {
-        await createCustomer(row)
-      }
+      // すでに登録済みの「お名前＋診断日」は追加せず更新する（重複登録を防ぐ）
+      const r = await syncImportRows(rows, getMappedFields(headers))
       onImported()
+      alert(`取り込みました（新規 ${r.added} 件、更新 ${r.updated} 件、変更なし ${r.unchanged} 件）`)
       onClose()
+    } catch (e) {
+      setError(`取り込み中にエラーになりました: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setImporting(false)
     }
-  }, [rows, onImported, onClose])
+  }, [rows, headers, onImported, onClose])
 
   const handleBack = useCallback(() => {
     setStep('select')
@@ -97,8 +101,9 @@ export function ImportCSV({ onClose, onImported }: ImportCSVProps) {
           {step === 'preview' && (
             <>
               <p className="import-preview-desc">
-                <strong>{rows.length} 件</strong>のデータを読み込みました。名前が空の行は除いています。この内容で登録しますか？
+                <strong>{rows.length} 件</strong>のデータを読み込みました。名前が空の行は除いています。すでに登録済みのお客様（お名前＋診断日が同じ）は重複せず、内容が更新されます。
               </p>
+              {error && <p className="import-error">{error}</p>}
               <div className="preview-table-wrap">
                 <table className="preview-table">
                   <thead>
@@ -136,7 +141,7 @@ export function ImportCSV({ onClose, onImported }: ImportCSVProps) {
                   onClick={handleImport}
                   disabled={importing}
                 >
-                  {importing ? '取り込み中…' : `${rows.length} 件を登録`}
+                  {importing ? '取り込み中…' : `${rows.length} 件を取り込む`}
                 </button>
               </div>
             </>

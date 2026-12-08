@@ -13,6 +13,8 @@ import { CustomerForm } from './components/CustomerForm'
 import { ImportCSV } from './components/ImportCSV'
 import { SpreadsheetSync } from './components/SpreadsheetSync'
 import { MonthlyView } from './components/MonthlyView'
+import { DedupeDialog } from './components/DedupeDialog'
+import { findDuplicates } from './lib/dedupe'
 import { getMissingFirebaseEnvKeys } from './lib/firebase'
 import { normalizeForSearch, searchableText, sortByDiagnosisDateDesc, computeVisits } from './lib/search'
 import './App.css'
@@ -30,6 +32,7 @@ export default function App() {
   const [showForm, setShowForm] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [showSync, setShowSync] = useState(false)
+  const [showDedupe, setShowDedupe] = useState(false)
   const [viewMode, setViewMode] = useState<'list' | 'month'>('list')
 
   const isCloud = useFirestore()
@@ -58,6 +61,7 @@ export default function App() {
   }, [])
 
   const visits = useMemo(() => computeVisits(customers), [customers])
+  const duplicates = useMemo(() => findDuplicates(customers), [customers])
 
   const filtered = useMemo(() => {
     const q = normalizeForSearch(search)
@@ -146,6 +150,11 @@ export default function App() {
               月別
             </button>
           </div>
+          {duplicates.length > 0 && (
+            <button type="button" className="btn btn-warning" onClick={() => setShowDedupe(true)}>
+              重複を整理（{duplicates.reduce((n, g) => n + g.remove.length, 0)}件）
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary"
@@ -222,6 +231,14 @@ export default function App() {
         <ImportCSV
           onClose={() => setShowImport(false)}
           onImported={() => refreshCustomers(setCustomers)}
+        />
+      )}
+
+      {showDedupe && (
+        <DedupeDialog
+          groups={duplicates}
+          onClose={() => setShowDedupe(false)}
+          onDone={() => refreshCustomers(setCustomers)}
         />
       )}
 

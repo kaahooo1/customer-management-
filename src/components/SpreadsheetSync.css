@@ -130,3 +130,15 @@
   list-style: disc;
   margin-top: 0.5rem;
 }
+
+.dedupe-list {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0 0 1rem;
+}
+
+.dedupe-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

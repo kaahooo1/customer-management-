@@ -164,3 +164,13 @@
   width: 100%;
   margin: 0 auto;
 }
+
+.btn-warning {
+  background: #fff4d6;
+  color: #8a5a00;
+  border: 1px solid #f0c75e;
+}
+
+.btn-warning:hover {
+  background: #ffe9ad;
+}
